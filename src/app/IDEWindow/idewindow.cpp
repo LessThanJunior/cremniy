@@ -3,11 +3,13 @@
 #include "widgets/filetab.h"
 #include "QFileSystemModel"
 #include "QMessageBox"
+#include <qabstractitemmodel.h>
 #include <qheaderview.h>
 #include <qjsondocument.h>
 #include <qjsonobject.h>
 #include "core/icons/iconprovider.h"
 #include <QApplication>
+#include <qshortcut.h>
 #include "dialogs/settingsdialog.h"
 #include "ui/MenuBar/menubarbuilder.h"
 
@@ -125,10 +127,62 @@ IDEWindow::IDEWindow(QString ProjectPath, QWidget *parent)
     connect(this, &IDEWindow::setWordWrapSignal, m_filesTabWidget, &FilesTabWidget::setWordWrapSlot);
     connect(this, &IDEWindow::setTabReplaceSignal, m_filesTabWidget, &FilesTabWidget::setTabReplaceSlot);
     connect(this, &IDEWindow::setTabWidthSignal, m_filesTabWidget, &FilesTabWidget::setTabWidthSlot);
+
+    QShortcut* searchInProject = new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F), this);
+    connect(searchInProject, &QShortcut::activated, this, &IDEWindow::searchInProject);
 }
 
 IDEWindow::~IDEWindow()
 {}
+
+void searchInFile(const QString& filePath, const QString& pattern)
+{
+    QFile file(filePath);
+
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return;
+
+    QTextStream in(&file);
+    int lineNumber = 0;
+
+    while (!in.atEnd())
+    {
+        QString line = in.readLine();
+        lineNumber++;
+
+        if (line.contains(pattern, Qt::CaseInsensitive))
+        {
+            qDebug() << filePath << ":" << lineNumber << ":" << line;
+        }
+    }
+}
+
+void IDEWindow::searchInProject()
+{   
+    auto *proxy = m_exclusionProxy;
+    auto *fsModel = static_cast<QFileSystemModel*>(proxy->sourceModel());
+
+    QList<QModelIndex> queue;
+    queue.append(m_filesTreeView->rootIndex());
+
+    while (!queue.isEmpty())
+    {
+        QModelIndex parent = queue.takeFirst();
+
+        int rows = proxy->rowCount(parent);
+
+        for (int i = 0; i < rows; ++i)
+        {
+            QModelIndex index = proxy->index(i, 0, parent);
+            QModelIndex sourceIndex = proxy->mapToSource(index);
+
+            QString filePath = fsModel->filePath(sourceIndex);
+            searchInFile(filePath, "int main");
+
+            queue.append(index);
+        }
+    }
+}
 
 FileTab* IDEWindow::currentFileTab() const
 {

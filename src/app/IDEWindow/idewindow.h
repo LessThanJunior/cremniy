@@ -64,6 +64,7 @@ private:
     // - - Filtering - -
     ExclusionFilterProxyModel* m_exclusionProxy;
 
+    void searchInProject();
 
 public slots:
 
